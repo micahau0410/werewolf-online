@@ -461,7 +461,7 @@
 
     /* ==================== 後端 API 呼叫器 (GitHub -> GAS) ==================== */
     async function callGasApi(fn, args = []) {
-      if (!GAS_API_URL || GAS_API_URL.includes("https://script.google.com/a/macros/uccke.edu.hk/s/AKfycbwx_I_sd018Y8igvN-Dyp6EhplawA4rukCfEgznteqKwrq52fSUqpe4TwlBKGkaHTrb/exec")) {
+      if (!GAS_API_URL || GAS_API_URL.includes("PASTE_YOUR_GOOGLE_APPS_SCRIPT_EXEC_URL_HERE")) {
         throw new Error("請先在 index.html 填入你的 Google Apps Script Web App (/exec) 網址！");
       }
       const res = await fetch(GAS_API_URL, {
