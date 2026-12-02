@@ -1,0 +1,1467 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>月夜狼人殺 Online</title>
+  <style>
+    :root {
+      --bg: #0b1020;
+      --bg-day: #141c33;
+      --panel: #151d33;
+      --panel-light: #1e2947;
+      --border: #2c3a63;
+      --text: #eef2ff;
+      --muted: #94a3b8;
+      --accent: #6366f1;
+      --accent-hover: #4f46e5;
+      --danger: #ef4444;
+      --success: #22c55e;
+      --warn: #f59e0b;
+      --wolf: #dc2626;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang HK", "Microsoft JhengHei", sans-serif;
+      background: radial-gradient(circle at top, #1b2547 0%, var(--bg) 65%);
+      color: var(--text);
+      min-height: 100vh;
+    }
+    body.day-theme {
+      background: radial-gradient(circle at top, #2d385c 0%, var(--bg-day) 70%);
+    }
+    .hidden { display: none !important; }
+    button {
+      cursor: pointer;
+      border: none;
+      border-radius: 10px;
+      padding: 10px 16px;
+      font-size: 14px;
+      font-weight: 600;
+      color: #fff;
+      background: var(--accent);
+      transition: transform 0.1s, opacity 0.15s, background 0.15s;
+    }
+    button:hover:not(:disabled) { background: var(--accent-hover); }
+    button:active:not(:disabled) { transform: scale(0.98); }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-secondary { background: #334155; }
+    .btn-secondary:hover:not(:disabled) { background: #475569; }
+    .btn-danger { background: var(--danger); }
+    .btn-danger:hover:not(:disabled) { background: #b91c1c; }
+    .btn-success { background: #16a34a; }
+    .btn-success:hover:not(:disabled) { background: #15803d; }
+    .btn-warn { background: #d97706; }
+    .btn-warn:hover:not(:disabled) { background: #b45309; }
+    .btn-sm { padding: 6px 12px; font-size: 13px; border-radius: 8px; }
+    input, select {
+      background: #0f172a;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 14px;
+      outline: none;
+    }
+    input:focus, select:focus { border-color: var(--accent); }
+
+    /* Home Screen */
+    .landing {
+      max-width: 460px;
+      margin: 60px auto;
+      padding: 28px;
+      background: rgba(21, 29, 51, 0.92);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+      text-align: center;
+    }
+    .landing h1 { margin: 0 0 8px; font-size: 28px; }
+    .landing p { color: var(--muted); margin: 0 0 22px; font-size: 14px; }
+    .field { display: flex; flex-direction: column; text-align: left; gap: 6px; margin-bottom: 14px; }
+    .field label { font-size: 13px; color: var(--muted); }
+    .row { display: flex; gap: 10px; align-items: center; }
+    .row > * { flex: 1; }
+    .divider { height: 1px; background: var(--border); margin: 18px 0; }
+    .status-msg { font-size: 13px; margin-top: 12px; min-height: 20px; color: #fca5a5; }
+
+    /* Top Header */
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      padding: 12px 18px;
+      background: rgba(15, 23, 42, 0.92);
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+    .topbar-left, .topbar-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .pill {
+      background: var(--panel-light);
+      border: 1px solid var(--border);
+      padding: 5px 11px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+    }
+    .pill-phase { background: rgba(99, 102, 241, 0.2); border-color: var(--accent); color: #c7d2fe; }
+    .pill-timer { background: rgba(245, 158, 11, 0.2); border-color: var(--warn); color: #fde68a; min-width: 68px; text-align: center; }
+
+    /* Main Layout */
+    .game-container {
+      max-width: 1180px;
+      margin: 18px auto 110px;
+      padding: 0 16px;
+      display: grid;
+      grid-template-columns: 1.65fr 1fr;
+      gap: 18px;
+    }
+    @media (max-width: 900px) {
+      .game-container { grid-template-columns: 1fr; }
+    }
+    .card {
+      background: rgba(21, 29, 51, 0.9);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 16px;
+    }
+    .card h3 { margin: 0 0 12px; font-size: 16px; display: flex; justify-content: space-between; align-items: center; }
+
+    /* Seats Grid */
+    .seats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(135px, 1fr));
+      gap: 12px;
+    }
+    .seat-card {
+      background: var(--panel-light);
+      border: 2px solid var(--border);
+      border-radius: 14px;
+      padding: 12px 10px;
+      text-align: center;
+      position: relative;
+      cursor: pointer;
+      transition: transform 0.12s, border-color 0.15s, box-shadow 0.15s;
+    }
+    .seat-card:hover { transform: translateY(-2px); border-color: #64748b; }
+    .seat-card.selected { border-color: var(--warn); box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.3); }
+    .seat-card.speaking { border-color: var(--success); box-shadow: 0 0 16px rgba(34, 197, 94, 0.35); }
+    .seat-card.dead { opacity: 0.48; filter: grayscale(0.75); }
+    .seat-num {
+      position: absolute;
+      top: 7px;
+      left: 8px;
+      font-size: 12px;
+      font-weight: 700;
+      color: #cbd5e1;
+      background: rgba(15, 23, 42, 0.8);
+      padding: 2px 7px;
+      border-radius: 6px;
+    }
+    .seat-avatar { font-size: 30px; margin: 12px 0 6px; }
+    .seat-name { font-size: 14px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .seat-badges { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; margin-top: 6px; min-height: 20px; }
+    .badge {
+      font-size: 11px;
+      padding: 2px 6px;
+      border-radius: 6px;
+      font-weight: 600;
+      background: #334155;
+      color: #e2e8f0;
+    }
+    .badge-wolf { background: rgba(220, 38, 38, 0.25); color: #fca5a5; border: 1px solid #ef4444; }
+    .badge-good { background: rgba(34, 197, 94, 0.2); color: #86efac; border: 1px solid #22c55e; }
+    .badge-mic { background: rgba(34, 197, 94, 0.25); color: #4ade80; animation: pulseMic 1.2s infinite; }
+    .badge-host { background: rgba(245, 158, 11, 0.25); color: #fcd34d; }
+    @keyframes pulseMic {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.5; }
+    }
+
+    /* Lobby Config */
+    .config-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+      gap: 10px;
+      margin: 12px 0;
+    }
+    .config-item {
+      background: #0f172a;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 13px;
+    }
+    .config-item input[type="number"] { padding: 5px 8px; width: 100%; }
+
+    /* Chat */
+    .chat-box {
+      height: 360px;
+      overflow-y: auto;
+      background: #0f172a;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .chat-msg { font-size: 13px; line-height: 1.45; word-break: break-word; }
+    .chat-msg.system { color: #fcd34d; background: rgba(245, 158, 11, 0.1); padding: 6px 8px; border-radius: 8px; }
+    .chat-msg.wolf { color: #fca5a5; background: rgba(220, 38, 38, 0.15); padding: 6px 8px; border-radius: 8px; border-left: 3px solid var(--danger); }
+    .chat-sender { font-weight: 700; color: #93c5fd; margin-right: 6px; }
+
+    /* Action Console */
+    .action-bar {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      background: rgba(15, 23, 42, 0.96);
+      border-top: 1px solid var(--border);
+      padding: 12px 18px;
+      z-index: 25;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      align-items: center;
+      gap: 12px;
+    }
+    .action-hint { font-size: 14px; color: #e2e8f0; }
+
+    /* Role Banner */
+    .role-banner {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      padding: 12px 14px;
+      border-radius: 12px;
+      background: rgba(99, 102, 241, 0.15);
+      border: 1px solid var(--accent);
+      margin-bottom: 14px;
+    }
+
+    /* Modal (Mic Test) */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.72);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 50;
+      padding: 16px;
+    }
+    .modal {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 22px;
+      width: 100%;
+      max-width: 480px;
+      box-shadow: 0 25px 60px rgba(0, 0, 0, 0.55);
+    }
+    .modal h3 { margin: 0 0 12px; }
+    .meter-wrap {
+      height: 16px;
+      background: #0f172a;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      overflow: hidden;
+      margin: 10px 0;
+    }
+    .meter-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #22c55e 0%, #eab308 70%, #ef4444 100%);
+      transition: width 0.06s linear;
+    }
+    .mic-mini-bar {
+      display: inline-block;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: #4ade80;
+      margin-right: 4px;
+      vertical-align: middle;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ==================== 1. 首頁登入畫面 ==================== -->
+  <div id="landingView" class="landing">
+    <h1>🐺 月夜狼人殺 Online</h1>
+    <p>即時多人連線 · 廣東話法官語音 · 同分頁即時開麥</p>
+
+    <div class="field">
+      <label for="playerNameInput">你的暱稱</label>
+      <input id="playerNameInput" type="text" maxlength="16" placeholder="輸入遊戲暱稱（例如：阿輝）" />
+    </div>
+
+    <button id="createRoomBtn" style="width:100%; padding:12px;" onclick="createRoom()">✨ 建立新房間</button>
+
+    <div class="divider"></div>
+
+    <div class="field">
+      <label for="roomCodeInput">已有房間代碼？</label>
+      <div class="row">
+        <input id="roomCodeInput" type="text" maxlength="6" placeholder="輸入 6 位數字代碼" />
+        <button id="joinRoomBtn" class="btn-success" style="flex:0 0 100px;" onclick="joinRoom()">加入</button>
+      </div>
+    </div>
+
+    <div class="divider"></div>
+
+    <button class="btn-secondary" style="width:100%;" onclick="openMicTestModal()">🎧 測試麥克風與權限</button>
+
+    <div id="landingStatus" class="status-msg"></div>
+  </div>
+
+  <!-- ==================== 2. 房間與遊戲主畫面 ==================== -->
+  <div id="roomView" class="hidden">
+    <div class="topbar">
+      <div class="topbar-left">
+        <span class="pill">房號：<strong id="hdrRoomCode">------</strong></span>
+        <span class="pill pill-phase" id="hdrPhase">等待大廳</span>
+        <span class="pill pill-timer hidden" id="hdrTimer">00:00</span>
+      </div>
+      <div class="topbar-right">
+        <button id="micToggleBtn" class="btn-secondary btn-sm" onclick="toggleMic()">🎙️ 開麥</button>
+        <button class="btn-secondary btn-sm" onclick="openMicTestModal()">🎧 測麥</button>
+        <button id="ttsToggleBtn" class="btn-secondary btn-sm" onclick="toggleTts()">🔊 語音開</button>
+        <button class="btn-danger btn-sm" onclick="leaveRoom()">離開</button>
+      </div>
+    </div>
+
+    <div class="game-container">
+      <!-- 左欄：身份 + 座位 / 大廳設定 -->
+      <div>
+        <div id="roleBanner" class="role-banner hidden"></div>
+
+        <!-- 房主大廳設定面板 -->
+        <div id="lobbyPanel" class="card hidden" style="margin-bottom:16px;">
+          <h3>
+            <span>⚙️ 房間板子設定</span>
+            <span id="slotSummary" style="font-size:13px; color:#fcd34d;"></span>
+          </h3>
+          <div class="row" style="margin-bottom:10px; flex-wrap:wrap;">
+            <button class="btn-secondary btn-sm host-only" onclick="applyPreset(6)">6人局</button>
+            <button class="btn-secondary btn-sm host-only" onclick="applyPreset(9)">9人預女獵守</button>
+            <button class="btn-secondary btn-sm host-only" onclick="applyPreset(12)">12人標準局</button>
+          </div>
+          <div class="config-grid">
+            <div class="config-item"><label>🐺 狼人</label><input type="number" id="cfgWolf" min="1" max="6" onchange="pushConfig()" /></div>
+            <div class="config-item"><label>🔮 預言家</label><input type="number" id="cfgSeer" min="0" max="2" onchange="pushConfig()" /></div>
+            <div class="config-item"><label>🧪 女巫</label><input type="number" id="cfgWitch" min="0" max="2" onchange="pushConfig()" /></div>
+            <div class="config-item"><label>🛡️ 守衛</label><input type="number" id="cfgGuard" min="0" max="2" onchange="pushConfig()" /></div>
+            <div class="config-item"><label>🔫 獵人</label><input type="number" id="cfgHunter" min="0" max="2" onchange="pushConfig()" /></div>
+            <div class="config-item"><label>🧑‍🌾 村民</label><input type="number" id="cfgVillager" min="0" max="8" onchange="pushConfig()" /></div>
+          </div>
+          <div class="row" style="margin-top:8px; flex-wrap:wrap;">
+            <select id="cfgWinRule" onchange="pushConfig()">
+              <option value="slaughter_side">勝利條件：屠邊（殺光神職或村民）</option>
+              <option value="slaughter_all">勝利條件：屠城（殺光全部好人）</option>
+            </select>
+            <label style="font-size:13px; display:flex; align-items:center; gap:6px; flex:0 0 auto;">
+              <input type="checkbox" id="cfgSelfSave" onchange="pushConfig()" /> 女巫可自救
+            </label>
+          </div>
+          <div class="divider"></div>
+          <div class="row host-only-row" style="flex-wrap:wrap;">
+            <button class="btn-secondary btn-sm" onclick="manageBots('add')">+1 AI</button>
+            <button class="btn-secondary btn-sm" onclick="manageBots('fill')">🤖 補滿 AI</button>
+            <button class="btn-secondary btn-sm" onclick="manageBots('clear')">清除 AI</button>
+            <button id="startGameBtn" class="btn-success" onclick="startGame()">🚀 開始遊戲</button>
+          </div>
+        </div>
+
+        <!-- 玩家座位區 -->
+        <div class="card">
+          <h3>
+            <span>🪑 玩家座位</span>
+            <span id="playerCountLabel" style="font-size:13px; color:var(--muted);"></span>
+          </h3>
+          <div id="seatsGrid" class="seats-grid"></div>
+        </div>
+      </div>
+
+      <!-- 右欄：聊天與紀錄 -->
+      <div class="card" style="display:flex; flex-direction:column;">
+        <h3>
+          <span>💬 遊戲紀錄與聊天</span>
+          <span id="chatChannelBadge" class="badge">公開頻道</span>
+        </h3>
+        <div id="chatBox" class="chat-box"></div>
+        <div class="row">
+          <input id="chatInput" type="text" placeholder="輸入訊息按 Enter 發送..." onkeydown="if(event.key==='Enter') sendChat()" />
+          <button class="btn-sm" style="flex:0 0 76px;" onclick="sendChat()">發送</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 底部操作列 -->
+    <div id="actionBar" class="action-bar"></div>
+  </div>
+
+  <!-- ==================== 3. 麥克風測試與權限視窗 ==================== -->
+  <div id="micTestModal" class="modal-backdrop hidden">
+    <div class="modal">
+      <h3>🎧 麥克風測試與權限設定</h3>
+      <p style="font-size:13px; color:var(--muted); margin:0 0 12px;">
+        權限狀態：<strong id="micPermStatus">檢查中...</strong>
+      </p>
+
+      <div class="field">
+        <label for="micDeviceSelect">選擇麥克風裝置</label>
+        <select id="micDeviceSelect" onchange="restartMicTestIfActive()"></select>
+      </div>
+
+      <div class="row" style="margin-bottom:10px;">
+        <button class="btn-success" onclick="startMicTest()">🎙️ 請求權限並開始測試</button>
+        <button class="btn-secondary" onclick="record3SecTest()">🔴 錄音 3 秒回放</button>
+      </div>
+
+      <div style="font-size:12px; color:var(--muted);">即時收音音量：</div>
+      <div class="meter-wrap"><div id="micMeterFill" class="meter-fill"></div></div>
+
+      <label style="font-size:13px; display:flex; align-items:center; gap:8px; margin:10px 0;">
+        <input type="checkbox" id="micMonitorChk" onchange="toggleMicMonitor()" /> 開啟即時耳返（測試自己把聲，建議戴耳機）
+      </label>
+
+      <div id="micTestHint" style="font-size:13px; color:#fcd34d; min-height:20px; margin-bottom:12px;"></div>
+      <audio id="micPlaybackAudio" class="hidden" controls style="width:100%; margin-bottom:12px;"></audio>
+
+      <div class="row">
+        <button class="btn-secondary" onclick="disconnectMicCompletely()">斷開麥克風</button>
+        <button onclick="closeMicTestModal()">✅ 保持連線並返回</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 遠端 WebRTC 語音播放容器 -->
+  <div id="remoteAudioContainer" class="hidden"></div>
+
+  <script>
+    /* ================================================================
+       🔴 必填：請把下方網址換成你的 Google Apps Script 網頁應用程式 (/exec) 網址
+       ================================================================ */
+    const GAS_API_URL = "PASTE_YOUR_GOOGLE_APPS_SCRIPT_EXEC_URL_HERE";
+
+    /* ==================== 後端 API 呼叫器 (GitHub -> GAS) ==================== */
+    async function callGasApi(fn, args = []) {
+      if (!GAS_API_URL || GAS_API_URL.includes("PASTE_YOUR_GOOGLE_APPS_SCRIPT")) {
+        throw new Error("請先在 index.html 填入你的 Google Apps Script Web App (/exec) 網址！");
+      }
+      const res = await fetch(GAS_API_URL, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify({ fn, args })
+      });
+      const text = await res.text();
+      let data;
+      try {
+        data = JSON.parse(text);
+      } catch (e) {
+        throw new Error("伺服器回應格式錯誤，請確認 GAS 部署權限設為「所有人 (Anyone)」。");
+      }
+      if (data && data.__gasError) {
+        throw new Error(data.__gasError);
+      }
+      return data;
+    }
+
+    /* ==================== 全域狀態 ==================== */
+    function safeStorageGet(k) { try { return localStorage.getItem(k); } catch (_) { return null; } }
+    function safeStorageSet(k, v) { try { localStorage.setItem(k, v); } catch (_) {} }
+
+    let playerId = safeStorageGet("ww_pid");
+    if (!playerId) {
+      playerId = "P_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 8);
+      safeStorageSet("ww_pid", playerId);
+    }
+
+    let currentRoomCode = null;
+    let gameState = null;
+    let selectedSeat = null;
+    let pollTimer = null;
+    let clockTimer = null;
+    let serverTimeOffset = 0;
+
+    let ttsEnabled = true;
+    let lastAnnouncedKey = "";
+    let lastChatCount = 0;
+
+    // 麥克風與 WebRTC 狀態
+    let connectedMicStream = null;
+    let micIsLiveInRoom = false;
+    let audioCtx = null;
+    let analyser = null;
+    let meterRaf = null;
+    let monitorGain = null;
+    let micSourceNode = null;
+    let peerConnections = {};
+    let processedSignals = new Set();
+
+    const ROLE_META = {
+      WEREWOLF: { name: "狼人", emoji: "🐺", camp: "狼人陣營", desc: "每晚與隊友商議並獵殺一名玩家。" },
+      SEER: { name: "預言家", emoji: "🔮", camp: "好人神職", desc: "每晚可查驗一名玩家是好人還是狼人。" },
+      WITCH: { name: "女巫", emoji: "🧪", camp: "好人神職", desc: "擁有一瓶解藥與一瓶毒藥，全場各限用一次。" },
+      GUARD: { name: "守衛", emoji: "🛡️", camp: "好人神職", desc: "每晚可守護一名玩家免受狼刀，不能連續兩晚守同一人。" },
+      HUNTER: { name: "獵人", emoji: "🔫", camp: "好人神職", desc: "被狼殺或被投出局時可開槍帶走一人（被毒死除外）。" },
+      VILLAGER: { name: "村民", emoji: "🧑‍🌾", camp: "好人陣營", desc: "沒有特殊技能，透過發言推理找出狼人。" }
+    };
+
+    const PHASE_LABELS = {
+      LOBBY: "等待大廳",
+      NIGHT_GUARD: "🌙 夜晚 · 守衛行動",
+      NIGHT_WEREWOLF: "🌙 夜晚 · 狼人獵殺",
+      NIGHT_WITCH: "🌙 夜晚 · 女巫行動",
+      NIGHT_SEER: "🌙 夜晚 · 預言家查驗",
+      DAY_SPEECH: "☀️ 白天 · 輪流發言",
+      DAY_FREE_DISCUSSION: "🗣️ 白天 · 3分鐘自由討論",
+      DAY_VOTE: "🗳️ 白天 · 放逐投票",
+      HUNTER_SHOOT: "🔫 獵人開槍",
+      GAME_OVER: "🏆 遊戲結束"
+    };
+
+    // 預載暱稱
+    window.addEventListener("DOMContentLoaded", () => {
+      const savedName = safeStorageGet("ww_name");
+      if (savedName) document.getElementById("playerNameInput").value = savedName;
+      if (window.speechSynthesis) window.speechSynthesis.getVoices();
+    });
+
+    /* ==================== 廣東話 TTS 與音效 ==================== */
+    function unlockAudio() {
+      if (!audioCtx) {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (Ctx) audioCtx = new Ctx();
+      }
+      if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
+    }
+
+    function playSfx(type) {
+      if (!ttsEnabled) return;
+      unlockAudio();
+      if (!audioCtx) return;
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+
+      if (type === "night") {
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(320, now);
+        osc.frequency.exponentialRampToValueAtTime(140, now + 0.55);
+        gain.gain.setValueAtTime(0.18, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.6);
+        osc.start(now); osc.stop(now + 0.6);
+      } else if (type === "day") {
+        osc.type = "triangle";
+        osc.frequency.setValueAtTime(523.25, now);
+        osc.frequency.setValueAtTime(659.25, now + 0.15);
+        osc.frequency.setValueAtTime(783.99, now + 0.3);
+        gain.gain.setValueAtTime(0.18, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.65);
+        osc.start(now); osc.stop(now + 0.65);
+      } else if (type === "gun") {
+        osc.type = "sawtooth";
+        osc.frequency.setValueAtTime(180, now);
+        osc.frequency.exponentialRampToValueAtTime(40, now + 0.25);
+        gain.gain.setValueAtTime(0.3, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+        osc.start(now); osc.stop(now + 0.28);
+      } else if (type === "win") {
+        osc.type = "triangle";
+        osc.frequency.setValueAtTime(523, now);
+        osc.frequency.setValueAtTime(659, now + 0.15);
+        osc.frequency.setValueAtTime(784, now + 0.3);
+        osc.frequency.setValueAtTime(1046, now + 0.45);
+        gain.gain.setValueAtTime(0.2, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.9);
+        osc.start(now); osc.stop(now + 0.9);
+      } else {
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(600, now);
+        gain.gain.setValueAtTime(0.1, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+        osc.start(now); osc.stop(now + 0.12);
+      }
+    }
+
+    function speakModerator(text) {
+      if (!ttsEnabled || !window.speechSynthesis || !text) return;
+      try {
+        window.speechSynthesis.cancel();
+        const u = new SpeechSynthesisUtterance(text);
+        u.lang = "zh-HK";
+        u.rate = 1.02;
+        const voices = window.speechSynthesis.getVoices() || [];
+        const yue = voices.find(v => /zh[-_]HK/i.test(v.lang) || /Sinji|HiuGaai|HiuMaan|WanLung|Cantonese/i.test(v.name));
+        if (yue) u.voice = yue;
+        window.speechSynthesis.speak(u);
+      } catch (_) {}
+    }
+
+    function toggleTts() {
+      ttsEnabled = !ttsEnabled;
+      document.getElementById("ttsToggleBtn").textContent = ttsEnabled ? "🔊 語音開" : "🔇 靜音";
+      if (ttsEnabled) {
+        unlockAudio();
+        speakModerator("語音播報已開啟，各位玩家準備好未？");
+      } else if (window.speechSynthesis) {
+        window.speechSynthesis.cancel();
+      }
+    }
+
+    function handlePhaseAudio(st) {
+      const key = st.phase + "_" + st.day + "_" + (st.currentSpeakerSeat || "");
+      if (key === lastAnnouncedKey) return;
+      lastAnnouncedKey = key;
+
+      if (st.phase === "NIGHT_GUARD") {
+        playSfx("night");
+        speakModerator("天黑請閉眼。守衛請睜眼，選擇今晚要守護嘅玩家。");
+      } else if (st.phase === "NIGHT_WEREWOLF") {
+        playSfx("night");
+        speakModerator(st.config.guard > 0 ? "守衛請閉眼。狼人請睜眼，請揀選今晚要刀嘅目標。" : "天黑請閉眼。狼人請睜眼，請揀選今晚要刀嘅目標。");
+      } else if (st.phase === "NIGHT_WITCH") {
+        speakModerator("狼人請閉眼。女巫請睜眼。");
+      } else if (st.phase === "NIGHT_SEER") {
+        speakModerator("女巫請閉眼。預言家請睜眼，選擇你想查驗嘅玩家。");
+      } else if (st.phase === "DAY_SPEECH") {
+        if (st.currentSpeakerSeat === st.players.find(p => p.alive)?.seat) {
+          playSfx("day");
+          speakModerator((st.lastAnnouncement || "天光喇！") + " 而家請 " + st.currentSpeakerSeat + " 號玩家開始發言。");
+        } else if (st.currentSpeakerSeat) {
+          speakModerator("請 " + st.currentSpeakerSeat + " 號玩家發言。");
+        }
+      } else if (st.phase === "DAY_FREE_DISCUSSION") {
+        playSfx("day");
+        speakModerator("所有玩家發言完畢，而家進入三分鐘自由討論階段，大家可以自由開麥討論。");
+      } else if (st.phase === "DAY_VOTE") {
+        playSfx("click");
+        speakModerator("討論結束，請所有存活玩家投票，揀選要放逐嘅對象。");
+      } else if (st.phase === "HUNTER_SHOOT") {
+        playSfx("gun");
+        speakModerator(st.hunterSeat + " 號獵人發動技能，請決定係咪開槍帶走一名玩家。");
+      } else if (st.phase === "GAME_OVER") {
+        playSfx("win");
+        speakModerator(st.winner === "GOOD" ? "遊戲結束，恭喜晒，好人陣營勝利！" : "遊戲結束，狼人陣營勝利！");
+      }
+    }
+
+    /* ==================== 房間連線與輪詢 ==================== */
+    function setLandingStatus(msg) {
+      document.getElementById("landingStatus").textContent = msg || "";
+    }
+
+    async function createRoom() {
+      unlockAudio();
+      const name = document.getElementById("playerNameInput").value.trim() || "房主";
+      safeStorageSet("ww_name", name);
+      setLandingStatus("建立房間中...");
+      try {
+        const st = await callGasApi("apiCreateRoom", [playerId, name]);
+        enterRoom(st);
+      } catch (err) {
+        setLandingStatus("❌ " + err.message);
+      }
+    }
+
+    async function joinRoom() {
+      unlockAudio();
+      const name = document.getElementById("playerNameInput").value.trim() || "玩家";
+      const code = document.getElementById("roomCodeInput").value.trim();
+      if (code.length < 4) { setLandingStatus("請輸入正確的 6 位房間代碼。"); return; }
+      safeStorageSet("ww_name", name);
+      setLandingStatus("加入房間中...");
+      try {
+        const st = await callGasApi("apiJoinRoom", [code, playerId, name]);
+        enterRoom(st);
+      } catch (err) {
+        setLandingStatus("❌ " + err.message);
+      }
+    }
+
+    function enterRoom(st) {
+      currentRoomCode = st.code;
+      setLandingStatus("");
+      document.getElementById("landingView").classList.add("hidden");
+      document.getElementById("roomView").classList.remove("hidden");
+      renderState(st);
+      startPolling();
+    }
+
+    function leaveRoom() {
+      stopPolling();
+      closeAllPeers();
+      if (micIsLiveInRoom && currentRoomCode) {
+        callGasApi("apiToggleMic", [currentRoomCode, playerId, false]).catch(() => {});
+      }
+      micIsLiveInRoom = false;
+      setLocalMicTrackEnabled(false);
+      currentRoomCode = null;
+      gameState = null;
+      selectedSeat = null;
+      document.getElementById("roomView").classList.add("hidden");
+      document.getElementById("landingView").classList.remove("hidden");
+    }
+
+    function startPolling() {
+      stopPolling();
+      pollTimer = setInterval(async () => {
+        if (!currentRoomCode) return;
+        try {
+          const st = await callGasApi("apiGetState", [currentRoomCode, playerId]);
+          renderState(st);
+        } catch (e) {
+          console.warn("輪詢錯誤:", e.message);
+        }
+      }, 1600);
+
+      clockTimer = setInterval(updateTimerDisplay, 500);
+    }
+
+    function stopPolling() {
+      if (pollTimer) clearInterval(pollTimer);
+      if (clockTimer) clearInterval(clockTimer);
+      pollTimer = null;
+      clockTimer = null;
+    }
+
+    function updateTimerDisplay() {
+      const el = document.getElementById("hdrTimer");
+      if (!gameState || !gameState.phaseEndsAt) {
+        el.classList.add("hidden");
+        return;
+      }
+      const now = Date.now() + serverTimeOffset;
+      const remain = Math.max(0, Math.ceil((gameState.phaseEndsAt - now) / 1000));
+      const m = Math.floor(remain / 60);
+      const s = remain % 60;
+      el.textContent = String(m).padStart(2, "0") + ":" + String(s).padStart(2, "0");
+      el.classList.remove("hidden");
+    }
+
+    /* ==================== 畫面渲染 ==================== */
+    function renderState(st) {
+      gameState = st;
+      if (st.serverNow) serverTimeOffset = st.serverNow - Date.now();
+      const isNight = st.phase.startsWith("NIGHT_");
+      const isHost = st.hostId === playerId;
+      document.body.classList.toggle("day-theme", !isNight && st.phase !== "LOBBY");
+
+      document.getElementById("hdrRoomCode").textContent = st.code;
+      document.getElementById("hdrPhase").textContent = (st.day > 0 ? "第" + st.day + "天 · " : "") + (PHASE_LABELS[st.phase] || st.phase);
+      updateTimerDisplay();
+      handlePhaseAudio(st);
+      enforceMicRules(st);
+      syncWebRtcPeers(st);
+
+      // 身份橫幅
+      const roleBanner = document.getElementById("roleBanner");
+      if (st.me && st.me.role) {
+        const meta = ROLE_META[st.me.role] || { name: st.me.role, emoji: "🎭", camp: "", desc: "" };
+        let extra = "";
+        if (st.me.role === "SEER" && st.privateInfo && st.privateInfo.seerHistory && st.privateInfo.seerHistory.length > 0) {
+          const hist = st.privateInfo.seerHistory.map(h => h.seat + "號=" + (h.isWolf ? "🐺狼人" : "✅好人")).join(" ｜ ");
+          extra = `<div style="font-size:12px; color:#93c5fd; margin-top:4px;">查驗紀錄：${hist}</div>`;
+        }
+        roleBanner.innerHTML = `
+          <div>
+            <div style="font-size:16px; font-weight:700;">${meta.emoji} 你的身份：${meta.name}（${st.me.seat}號 · ${st.me.alive ? "存活" : "已出局"}）</div>
+            <div style="font-size:12px; color:var(--muted); margin-top:2px;">${meta.desc}</div>
+            ${extra}
+          </div>
+          <span class="badge ${st.me.role === "WEREWOLF" ? "badge-wolf" : "badge-good"}">${meta.camp}</span>
+        `;
+        roleBanner.classList.remove("hidden");
+      } else {
+        roleBanner.classList.add("hidden");
+      }
+
+      // 大廳面板
+      const lobbyPanel = document.getElementById("lobbyPanel");
+      if (st.phase === "LOBBY") {
+        lobbyPanel.classList.remove("hidden");
+        const cfg = st.config;
+        const totalSlots = (cfg.werewolf || 0) + (cfg.seer || 0) + (cfg.witch || 0) + (cfg.guard || 0) + (cfg.hunter || 0) + (cfg.villager || 0);
+        document.getElementById("slotSummary").textContent = `人數 ${st.players.length} / ${totalSlots}`;
+
+        if (document.activeElement.tagName !== "INPUT" && document.activeElement.tagName !== "SELECT") {
+          document.getElementById("cfgWolf").value = cfg.werewolf;
+          document.getElementById("cfgSeer").value = cfg.seer;
+          document.getElementById("cfgWitch").value = cfg.witch;
+          document.getElementById("cfgGuard").value = cfg.guard;
+          document.getElementById("cfgHunter").value = cfg.hunter;
+          document.getElementById("cfgVillager").value = cfg.villager;
+          document.getElementById("cfgWinRule").value = cfg.winRule;
+          document.getElementById("cfgSelfSave").checked = !!cfg.witchSelfSave;
+        }
+        lobbyPanel.querySelectorAll("input, select, .host-only, .host-only-row button").forEach(el => {
+          el.disabled = !isHost;
+        });
+      } else {
+        lobbyPanel.classList.add("hidden");
+      }
+
+      // 玩家座位
+      document.getElementById("playerCountLabel").textContent = `${st.players.length} 位玩家`;
+      const grid = document.getElementById("seatsGrid");
+      grid.innerHTML = st.players.map(p => {
+        const isSelected = selectedSeat === p.seat;
+        const isSpeaking = st.phase === "DAY_SPEECH" && st.currentSpeakerSeat === p.seat;
+        const rMeta = p.role ? ROLE_META[p.role] : null;
+        let badges = "";
+        if (p.id === st.hostId) badges += `<span class="badge badge-host">房主</span>`;
+        if (p.isBot) badges += `<span class="badge">AI</span>`;
+        if (p.micOpen) badges += `<span class="badge badge-mic">🎙️ 開麥中</span>`;
+        if (rMeta) badges += `<span class="badge ${p.role === "WEREWOLF" ? "badge-wolf" : "badge-good"}">${rMeta.emoji}${rMeta.name}</span>`;
+        if (st.phase === "DAY_VOTE" && p.hasVoted) badges += `<span class="badge">已投票</span>`;
+        if (!p.alive) badges += `<span class="badge badge-wolf">出局</span>`;
+
+        return `
+          <div class="seat-card ${isSelected ? "selected" : ""} ${isSpeaking ? "speaking" : ""} ${!p.alive ? "dead" : ""}" onclick="selectSeat(${p.seat})">
+            <span class="seat-num">${p.seat}號</span>
+            <div class="seat-avatar">${p.alive ? (p.isBot ? "🤖" : "🧑") : "💀"}</div>
+            <div class="seat-name">${escapeHtml(p.name)}${p.id === playerId ? " (你)" : ""}</div>
+            <div class="seat-badges">${badges}</div>
+          </div>
+        `;
+      }).join("");
+
+      // 聊天區
+      const isWolfChat = st.phase === "NIGHT_WEREWOLF" && st.me && st.me.role === "WEREWOLF" && st.me.alive;
+      const chBadge = document.getElementById("chatChannelBadge");
+      chBadge.textContent = isWolfChat ? "🐺 狼人密語" : "公開頻道";
+      chBadge.className = "badge " + (isWolfChat ? "badge-wolf" : "");
+
+      const chatBox = document.getElementById("chatBox");
+      if (st.chat.length !== lastChatCount) {
+        lastChatCount = st.chat.length;
+        chatBox.innerHTML = st.chat.map(m => {
+          if (m.isSystem) return `<div class="chat-msg system">📢 ${escapeHtml(m.text)}</div>`;
+          return `<div class="chat-msg ${m.channel === "wolf" ? "wolf" : ""}"><span class="chat-sender">${m.channel === "wolf" ? "[狼]" : ""}${escapeHtml(m.sender)}：</span>${escapeHtml(m.text)}</div>`;
+        }).join("");
+        chatBox.scrollTop = chatBox.scrollHeight;
+      }
+
+      renderActionBar(st);
+      updateMicButtonUI();
+    }
+
+    function selectSeat(seat) {
+      selectedSeat = (selectedSeat === seat) ? null : seat;
+      if (gameState) renderState(gameState);
+    }
+
+    function renderActionBar(st) {
+      const bar = document.getElementById("actionBar");
+      const me = st.me;
+      const isHost = st.hostId === playerId;
+      if (!me) { bar.innerHTML = ""; return; }
+
+      if (st.phase === "LOBBY") {
+        bar.innerHTML = `<span class="action-hint">分享房號 <strong>${st.code}</strong> 給朋友加入${isHost ? "，人齊後即可開始遊戲。" : "，等待房主開始遊戲。"}</span>`;
+        return;
+      }
+      if (st.phase === "GAME_OVER") {
+        bar.innerHTML = `
+          <span class="action-hint">🏆 ${st.winner === "GOOD" ? "好人陣營勝利！" : "狼人陣營勝利！"}</span>
+          ${isHost ? `<button class="btn-success" onclick="resetLobby()">🔄 再來一局（返回大廳）</button>` : ""}
+        `;
+        return;
+      }
+
+      // 夜間行動
+      if (st.phase === "NIGHT_GUARD") {
+        if (me.alive && me.role === "GUARD") {
+          const lastG = st.privateInfo.lastGuardedSeat;
+          bar.innerHTML = `
+            <span class="action-hint">🛡️ 守衛請選擇目標${lastG ? `（昨晚守過 ${lastG}號，今晚不能重複）` : ""}：${selectedSeat ? selectedSeat + "號" : "未選擇"}</span>
+            <button class="btn-success" ${!selectedSeat ? "disabled" : ""} onclick="doNightAction('guard', selectedSeat)">🛡️ 確認守護</button>
+            <button class="btn-secondary" onclick="doNightAction('guard', null)">空守</button>
+          `;
+        } else {
+          bar.innerHTML = `<span class="action-hint">🌙 天黑請閉眼，等待守衛行動...</span>`;
+        }
+        return;
+      }
+
+      if (st.phase === "NIGHT_WEREWOLF") {
+        if (me.alive && me.role === "WEREWOLF") {
+          bar.innerHTML = `
+            <span class="action-hint">🐺 狼人請點選座位並確認獵殺目標：${selectedSeat ? selectedSeat + "號" : "未選擇"}</span>
+            <button class="btn-danger" ${!selectedSeat ? "disabled" : ""} onclick="doNightAction('wolf', selectedSeat)">🔪 確認獵殺</button>
+          `;
+        } else {
+          bar.innerHTML = `<span class="action-hint">🌙 天黑請閉眼，狼人正在行動...</span>`;
+        }
+        return;
+      }
+
+      if (st.phase === "NIGHT_WITCH") {
+        if (me.alive && me.role === "WITCH") {
+          const pInfo = st.privateInfo || {};
+          const attacked = pInfo.wolfTarget;
+          const canSave = !pInfo.witchUsedSave && attacked && (st.config.witchSelfSave || attacked !== me.seat);
+          bar.innerHTML = `
+            <span class="action-hint">🧪 ${pInfo.witchUsedSave ? "解藥已用完" : (attacked ? `今晚被刀的是 ${attacked}號` : "今晚無人被刀")} ｜ 毒藥：${pInfo.witchUsedPoison ? "已用完" : "可用"}</span>
+            <button class="btn-success" ${!canSave ? "disabled" : ""} onclick="doNightAction('save', ${attacked || 0})">💊 使用解藥</button>
+            <button class="btn-danger" ${(pInfo.witchUsedPoison || !selectedSeat) ? "disabled" : ""} onclick="doNightAction('poison', selectedSeat)">☠️ 毒殺 ${selectedSeat ? selectedSeat + "號" : ""}</button>
+            <button class="btn-secondary" onclick="doNightAction('skip', null)">跳過不用藥</button>
+          `;
+        } else {
+          bar.innerHTML = `<span class="action-hint">🌙 天黑請閉眼，女巫正在行動...</span>`;
+        }
+        return;
+      }
+
+      if (st.phase === "NIGHT_SEER") {
+        if (me.alive && me.role === "SEER") {
+          bar.innerHTML = `
+            <span class="action-hint">🔮 預言家請點選要查驗的玩家：${selectedSeat ? selectedSeat + "號" : "未選擇"}</span>
+            <button class="btn-warn" ${!selectedSeat ? "disabled" : ""} onclick="doNightAction('seer', selectedSeat)">🔮 確認查驗</button>
+          `;
+        } else {
+          bar.innerHTML = `<span class="action-hint">🌙 天黑請閉眼，預言家正在查驗...</span>`;
+        }
+        return;
+      }
+
+      // 白天輪流發言
+      if (st.phase === "DAY_SPEECH") {
+        const isMyTurn = me.alive && st.currentSpeakerSeat === me.seat;
+        bar.innerHTML = `
+          <span class="action-hint">🎤 目前輪到 <strong>${st.currentSpeakerSeat}號</strong> 發言${isMyTurn ? "（輪到你喇！）" : ""}</span>
+          ${isMyTurn ? `<button class="${micIsLiveInRoom ? "btn-danger" : "btn-success"}" onclick="toggleMic()">${micIsLiveInRoom ? "🔇 關閉麥克風" : "🎙️ 開麥發言"}</button>` : ""}
+          ${(isMyTurn || isHost) ? `<button class="btn-warn" onclick="endSpeech()">⏭️ 結束發言</button>` : ""}
+        `;
+        return;
+      }
+
+      // 3 分鐘自由討論
+      if (st.phase === "DAY_FREE_DISCUSSION") {
+        bar.innerHTML = `
+          <span class="action-hint">🗣️ 三分鐘自由討論中！存活玩家可自由開麥或打字交流。</span>
+          ${me.alive ? `<button class="${micIsLiveInRoom ? "btn-danger" : "btn-success"}" onclick="toggleMic()">${micIsLiveInRoom ? "🔇 閉麥" : "🎙️ 開麥討論"}</button>` : ""}
+          ${isHost ? `<button class="btn-warn" onclick="endFreeDiscussion()">⏭️ 結束討論並開始投票</button>` : ""}
+        `;
+        return;
+      }
+
+      // 放逐投票
+      if (st.phase === "DAY_VOTE") {
+        if (!me.alive) {
+          bar.innerHTML = `<span class="action-hint">🗳️ 存活玩家正在進行放逐投票...</span>`;
+        } else if (st.myVote !== undefined) {
+          bar.innerHTML = `<span class="action-hint">✅ 你已投票（${st.myVote === 0 ? "棄票" : st.myVote + "號"}），等待其他玩家...</span>`;
+        } else {
+          bar.innerHTML = `
+            <span class="action-hint">🗳️ 點選座位投票放逐：${selectedSeat ? selectedSeat + "號" : "未選擇"}</span>
+            <button class="btn-danger" ${!selectedSeat ? "disabled" : ""} onclick="submitVote(selectedSeat)">🗳️ 投票放逐</button>
+            <button class="btn-secondary" onclick="submitVote(0)">棄票</button>
+          `;
+        }
+        return;
+      }
+
+      // 獵人開槍
+      if (st.phase === "HUNTER_SHOOT") {
+        if (me.seat === st.hunterSeat) {
+          bar.innerHTML = `
+            <span class="action-hint">🔫 獵人技能發動！選擇要帶走的目標：${selectedSeat ? selectedSeat + "號" : "未選擇"}</span>
+            <button class="btn-danger" ${!selectedSeat ? "disabled" : ""} onclick="hunterShoot(selectedSeat)">🔫 開槍帶走</button>
+            <button class="btn-secondary" onclick="hunterShoot(null)">放棄開槍</button>
+          `;
+        } else {
+          bar.innerHTML = `<span class="action-hint">🔫 等待 ${st.hunterSeat}號獵人決定開槍目標...</span>`;
+        }
+      }
+    }
+
+    /* ==================== 遊戲指令 API 呼叫 ==================== */
+    function applyPreset(n) {
+      const presets = {
+        6:  { werewolf: 2, seer: 1, witch: 1, guard: 0, hunter: 0, villager: 2 },
+        9:  { werewolf: 3, seer: 1, witch: 1, guard: 1, hunter: 1, villager: 2 },
+        12: { werewolf: 4, seer: 1, witch: 1, guard: 1, hunter: 1, villager: 4 }
+      };
+      const p = presets[n];
+      if (!p) return;
+      document.getElementById("cfgWolf").value = p.werewolf;
+      document.getElementById("cfgSeer").value = p.seer;
+      document.getElementById("cfgWitch").value = p.witch;
+      document.getElementById("cfgGuard").value = p.guard;
+      document.getElementById("cfgHunter").value = p.hunter;
+      document.getElementById("cfgVillager").value = p.villager;
+      pushConfig();
+    }
+
+    async function pushConfig() {
+      if (!currentRoomCode) return;
+      const cfg = {
+        werewolf: Number(document.getElementById("cfgWolf").value),
+        seer: Number(document.getElementById("cfgSeer").value),
+        witch: Number(document.getElementById("cfgWitch").value),
+        guard: Number(document.getElementById("cfgGuard").value),
+        hunter: Number(document.getElementById("cfgHunter").value),
+        villager: Number(document.getElementById("cfgVillager").value),
+        winRule: document.getElementById("cfgWinRule").value,
+        witchSelfSave: document.getElementById("cfgSelfSave").checked
+      };
+      try {
+        const st = await callGasApi("apiUpdateConfig", [currentRoomCode, playerId, cfg]);
+        renderState(st);
+      } catch (e) { alert(e.message); }
+    }
+
+    async function manageBots(action) {
+      try {
+        const st = await callGasApi("apiManageBots", [currentRoomCode, playerId, action]);
+        renderState(st);
+      } catch (e) { alert(e.message); }
+    }
+
+    async function startGame() {
+      unlockAudio();
+      try {
+        const st = await callGasApi("apiStartGame", [currentRoomCode, playerId]);
+        selectedSeat = null;
+        renderState(st);
+      } catch (e) { alert(e.message); }
+    }
+
+    async function doNightAction(actionType, target) {
+      try {
+        const st = await callGasApi("apiNightAction", [currentRoomCode, playerId, actionType, target]);
+        selectedSeat = null;
+        renderState(st);
+      } catch (e) { alert(e.message); }
+    }
+
+    async function endSpeech() {
+      if (micIsLiveInRoom) await setRoomMic(false);
+      try {
+        const st = await callGasApi("apiEndSpeech", [currentRoomCode, playerId]);
+        renderState(st);
+      } catch (e) { alert(e.message); }
+    }
+
+    async function endFreeDiscussion() {
+      try {
+        const st = await callGasApi("apiEndFreeDiscussion", [currentRoomCode, playerId]);
+        renderState(st);
+      } catch (e) { alert(e.message); }
+    }
+
+    async function submitVote(target) {
+      try {
+        const st = await callGasApi("apiSubmitVote", [currentRoomCode, playerId, target]);
+        selectedSeat = null;
+        renderState(st);
+      } catch (e) { alert(e.message); }
+    }
+
+    async function hunterShoot(target) {
+      try {
+        const st = await callGasApi("apiHunterShoot", [currentRoomCode, playerId, target]);
+        selectedSeat = null;
+        renderState(st);
+      } catch (e) { alert(e.message); }
+    }
+
+    async function resetLobby() {
+      try {
+        const st = await callGasApi("apiResetToLobby", [currentRoomCode, playerId]);
+        selectedSeat = null;
+        renderState(st);
+      } catch (e) { alert(e.message); }
+    }
+
+    async function sendChat() {
+      const inp = document.getElementById("chatInput");
+      const text = inp.value.trim();
+      if (!text || !currentRoomCode) return;
+      inp.value = "";
+      const isWolfChat = gameState && gameState.phase === "NIGHT_WEREWOLF" && gameState.me && gameState.me.role === "WEREWOLF";
+      try {
+        const st = await callGasApi("apiSendChat", [currentRoomCode, playerId, text, isWolfChat ? "wolf" : "public"]);
+        renderState(st);
+      } catch (e) { alert(e.message); }
+    }
+
+    /* ==================== 同分頁麥克風與測試面板 ==================== */
+    function setLocalMicTrackEnabled(enabled) {
+      if (!connectedMicStream) return;
+      connectedMicStream.getAudioTracks().forEach(t => { t.enabled = !!enabled; });
+    }
+
+    async function ensureMicConnected() {
+      if (connectedMicStream && connectedMicStream.active) {
+        return connectedMicStream;
+      }
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        throw new Error("此瀏覽器不支援麥克風功能，請使用 HTTPS 網頁與新版 Chrome / Safari / Edge。");
+      }
+      const devId = document.getElementById("micDeviceSelect")?.value;
+      const constraints = {
+        audio: devId
+          ? { deviceId: { exact: devId }, echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+          : { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+      };
+      connectedMicStream = await navigator.mediaDevices.getUserMedia(constraints);
+      // 預設先靜音待機，直到開麥或測麥
+      setLocalMicTrackEnabled(false);
+      await populateMicDevices();
+      // 將音軌加入已建立的 WebRTC 連線
+      Object.values(peerConnections).forEach(pc => attachLocalTrackToPeer(pc));
+      updateMicButtonUI();
+      return connectedMicStream;
+    }
+
+    async function populateMicDevices() {
+      try {
+        const devices = await navigator.mediaDevices.enumerateDevices();
+        const inputs = devices.filter(d => d.kind === "audioinput");
+        const sel = document.getElementById("micDeviceSelect");
+        const prev = sel.value;
+        sel.innerHTML = inputs.length
+          ? inputs.map((d, i) => `<option value="${d.deviceId}">${escapeHtml(d.label || ("麥克風 " + (i + 1)))}</option>`).join("")
+          : `<option value="">預設麥克風</option>`;
+        if (prev && inputs.some(d => d.deviceId === prev)) sel.value = prev;
+      } catch (_) {}
+    }
+
+    async function updateMicPermissionText() {
+      const el = document.getElementById("micPermStatus");
+      if (connectedMicStream && connectedMicStream.active) {
+        el.textContent = "✅ 已連線可用（同分頁直連）";
+        el.style.color = "#4ade80";
+        return;
+      }
+      try {
+        if (navigator.permissions && navigator.permissions.query) {
+          const st = await navigator.permissions.query({ name: "microphone" });
+          if (st.state === "granted") {
+            el.textContent = "✅ 已允許（點擊開始測試啟用）";
+            el.style.color = "#4ade80";
+          } else if (st.state === "denied") {
+            el.textContent = "❌ 已封鎖（請點網址列左側圖示改為允許）";
+            el.style.color = "#f87171";
+          } else {
+            el.textContent = "⏳ 尚未授權（點擊下方按鈕請求權限）";
+            el.style.color = "#fcd34d";
+          }
+          return;
+        }
+      } catch (_) {}
+      el.textContent = "⏳ 點擊下方按鈕測試麥克風";
+      el.style.color = "#fcd34d";
+    }
+
+    async function openMicTestModal() {
+      document.getElementById("micTestModal").classList.remove("hidden");
+      document.getElementById("micTestHint").textContent = "";
+      await populateMicDevices();
+      await updateMicPermissionText();
+      if (connectedMicStream && connectedMicStream.active) {
+        setLocalMicTrackEnabled(true);
+        startMeterLoop(connectedMicStream);
+      }
+    }
+
+    function closeMicTestModal() {
+      document.getElementById("micTestModal").classList.add("hidden");
+      stopMeterLoop();
+      if (monitorGain) monitorGain.gain.value = 0;
+      document.getElementById("micMonitorChk").checked = false;
+      // 保持連線但若未在房間開麥就切回靜音待機
+      setLocalMicTrackEnabled(micIsLiveInRoom);
+      updateMicButtonUI();
+    }
+
+    async function startMicTest() {
+      const hint = document.getElementById("micTestHint");
+      hint.textContent = "正在請求瀏覽器麥克風權限...";
+      try {
+        unlockAudio();
+        await ensureMicConnected();
+        setLocalMicTrackEnabled(true);
+        startMeterLoop(connectedMicStream);
+        await updateMicPermissionText();
+        hint.textContent = "✅ 麥克風已連線！請對著麥克風講話，觀察下方音量條跳動。";
+      } catch (err) {
+        await updateMicPermissionText();
+        hint.textContent = "❌ 無法啟用麥克風：" + err.message + "（請確認網址列麥克風權限設為允許）";
+      }
+    }
+
+    async function restartMicTestIfActive() {
+      if (!connectedMicStream) return;
+      connectedMicStream.getTracks().forEach(t => t.stop());
+      connectedMicStream = null;
+      await startMicTest();
+    }
+
+    function startMeterLoop(stream) {
+      stopMeterLoop();
+      unlockAudio();
+      if (!audioCtx) return;
+      micSourceNode = audioCtx.createMediaStreamSource(stream);
+      analyser = audioCtx.createAnalyser();
+      analyser.fftSize = 256;
+      monitorGain = audioCtx.createGain();
+      monitorGain.gain.value = document.getElementById("micMonitorChk").checked ? 0.8 : 0;
+
+      micSourceNode.connect(analyser);
+      analyser.connect(monitorGain);
+      monitorGain.connect(audioCtx.destination);
+
+      const data = new Uint8Array(analyser.frequencyBinCount);
+      const fill = document.getElementById("micMeterFill");
+      const loop = () => {
+        analyser.getByteTimeDomainData(data);
+        let sum = 0;
+        for (let i = 0; i < data.length; i++) {
+          const v = (data[i] - 128) / 128;
+          sum += v * v;
+        }
+        const rms = Math.sqrt(sum / data.length);
+        fill.style.width = Math.min(100, Math.round(rms * 350)) + "%";
+        meterRaf = requestAnimationFrame(loop);
+      };
+      loop();
+    }
+
+    function stopMeterLoop() {
+      if (meterRaf) cancelAnimationFrame(meterRaf);
+      meterRaf = null;
+      if (micSourceNode) { try { micSourceNode.disconnect(); } catch (_) {} micSourceNode = null; }
+      const fill = document.getElementById("micMeterFill");
+      if (fill) fill.style.width = "0%";
+    }
+
+    function toggleMicMonitor() {
+      if (monitorGain) {
+        monitorGain.gain.value = document.getElementById("micMonitorChk").checked ? 0.8 : 0;
+      }
+    }
+
+    async function record3SecTest() {
+      const hint = document.getElementById("micTestHint");
+      try {
+        await startMicTest();
+        if (typeof MediaRecorder === "undefined") {
+          hint.textContent = "此瀏覽器不支援錄音回放，請直接觀察音量條。";
+          return;
+        }
+        const chunks = [];
+        const rec = new MediaRecorder(connectedMicStream);
+        rec.ondataavailable = e => { if (e.data.size > 0) chunks.push(e.data); };
+        rec.onstop = () => {
+          const blob = new Blob(chunks, { type: "audio/webm" });
+          const audioEl = document.getElementById("micPlaybackAudio");
+          audioEl.src = URL.createObjectURL(blob);
+          audioEl.classList.remove("hidden");
+          audioEl.play().catch(() => {});
+          hint.textContent = "🔊 錄音完成，正在回放你的聲音！";
+        };
+        rec.start();
+        hint.textContent = "🔴 錄音中（3 秒）...請講一句話！";
+        setTimeout(() => { if (rec.state !== "inactive") rec.stop(); }, 3000);
+      } catch (e) {
+        hint.textContent = "❌ 錄音失敗：" + e.message;
+      }
+    }
+
+    function disconnectMicCompletely() {
+      stopMeterLoop();
+      if (connectedMicStream) {
+        connectedMicStream.getTracks().forEach(t => t.stop());
+        connectedMicStream = null;
+      }
+      if (micIsLiveInRoom) setRoomMic(false);
+      updateMicPermissionText();
+      updateMicButtonUI();
+      document.getElementById("micTestHint").textContent = "已斷開麥克風連線。";
+    }
+
+    async function toggleMic() {
+      await setRoomMic(!micIsLiveInRoom);
+    }
+
+    async function setRoomMic(wantOpen) {
+      if (!currentRoomCode) return;
+      try {
+        if (wantOpen) {
+          unlockAudio();
+          await ensureMicConnected();
+          await callGasApi("apiToggleMic", [currentRoomCode, playerId, true]);
+          micIsLiveInRoom = true;
+          setLocalMicTrackEnabled(true);
+        } else {
+          micIsLiveInRoom = false;
+          setLocalMicTrackEnabled(false);
+          await callGasApi("apiToggleMic", [currentRoomCode, playerId, false]);
+        }
+        updateMicButtonUI();
+      } catch (err) {
+        micIsLiveInRoom = false;
+        setLocalMicTrackEnabled(false);
+        updateMicButtonUI();
+        alert("無法切換麥克風：" + err.message);
+      }
+    }
+
+    function enforceMicRules(st) {
+      if (!micIsLiveInRoom || !st.me) return;
+      let allowed = true;
+      if (st.phase !== "LOBBY" && st.phase !== "GAME_OVER") {
+        if (!st.me.alive) allowed = false;
+        else if (st.phase.startsWith("NIGHT_") && !(st.phase === "NIGHT_WEREWOLF" && st.me.role === "WEREWOLF")) allowed = false;
+        else if (st.phase === "DAY_SPEECH" && st.currentSpeakerSeat !== st.me.seat) allowed = false;
+        else if (st.phase === "DAY_VOTE") allowed = false;
+      }
+      if (!allowed) {
+        setRoomMic(false);
+      }
+    }
+
+    function updateMicButtonUI() {
+      const btn = document.getElementById("micToggleBtn");
+      if (!btn) return;
+      if (micIsLiveInRoom) {
+        btn.className = "btn-danger btn-sm";
+        btn.innerHTML = `<span class="mic-mini-bar"></span>閉麥中 (開麥)`;
+      } else if (connectedMicStream && connectedMicStream.active) {
+        btn.className = "btn-success btn-sm";
+        btn.textContent = "🎙️ 開麥 (已連線)";
+      } else {
+        btn.className = "btn-secondary btn-sm";
+        btn.textContent = "🎙️ 開麥";
+      }
+    }
+
+    /* ==================== WebRTC P2P 即時語音連線 ==================== */
+    const RTC_CFG = { iceServers: [{ urls: "stun:stun.l.google.com:19302" }] };
+
+    function attachLocalTrackToPeer(pc) {
+      if (!connectedMicStream) return;
+      const existingSenders = pc.getSenders();
+      connectedMicStream.getAudioTracks().forEach(track => {
+        if (!existingSenders.some(s => s.track === track)) {
+          pc.addTrack(track, connectedMicStream);
+        }
+      });
+    }
+
+    function getOrCreatePeer(remoteId) {
+      if (peerConnections[remoteId]) return peerConnections[remoteId];
+      const pc = new RTCPeerConnection(RTC_CFG);
+      peerConnections[remoteId] = pc;
+      attachLocalTrackToPeer(pc);
+
+      pc.onicecandidate = e => {
+        if (e.candidate && currentRoomCode) {
+          callGasApi("apiWebRtcSignal", [currentRoomCode, playerId, remoteId, { candidate: e.candidate }]).catch(() => {});
+        }
+      };
+
+      pc.ontrack = e => {
+        let audio = document.getElementById("audio_" + remoteId);
+        if (!audio) {
+          audio = document.createElement("audio");
+          audio.id = "audio_" + remoteId;
+          audio.autoplay = true;
+          audio.playsInline = true;
+          document.getElementById("remoteAudioContainer").appendChild(audio);
+        }
+        audio.srcObject = e.streams[0];
+        updateRemoteAudioIsolation();
+      };
+      return pc;
+    }
+
+    async function syncWebRtcPeers(st) {
+      if (!st.players) return;
+      const otherHumans = st.players.filter(p => !p.isBot && p.id !== playerId);
+
+      // 主動向 ID 較大的真人玩家發起 Offer（避免雙向同時碰撞）
+      if (connectedMicStream && connectedMicStream.active) {
+        for (const p of otherHumans) {
+          if (playerId < p.id && !peerConnections[p.id]) {
+            try {
+              const pc = getOrCreatePeer(p.id);
+              const offer = await pc.createOffer({ offerToReceiveAudio: true });
+              await pc.setLocalDescription(offer);
+              await callGasApi("apiWebRtcSignal", [currentRoomCode, playerId, p.id, { sdp: pc.localDescription }]);
+            } catch (_) {}
+          }
+        }
+      }
+
+      // 處理收到的信令
+      for (const sig of (st.signals || [])) {
+        if (processedSignals.has(sig.id)) continue;
+        processedSignals.add(sig.id);
+        try {
+          const pc = getOrCreatePeer(sig.from);
+          if (sig.data.sdp) {
+            await pc.setRemoteDescription(new RTCSessionDescription(sig.data.sdp));
+            if (sig.data.sdp.type === "offer") {
+              const answer = await pc.createAnswer();
+              await pc.setLocalDescription(answer);
+              await callGasApi("apiWebRtcSignal", [currentRoomCode, playerId, sig.from, { sdp: pc.localDescription }]);
+            }
+          } else if (sig.data.candidate) {
+            await pc.addIceCandidate(new RTCIceCandidate(sig.data.candidate));
+          }
+        } catch (_) {}
+      }
+      updateRemoteAudioIsolation();
+    }
+
+    function updateRemoteAudioIsolation() {
+      if (!gameState) return;
+      const st = gameState;
+      const isNight = st.phase.startsWith("NIGHT_");
+      const amWolf = st.me && st.me.role === "WEREWOLF";
+      st.players.forEach(p => {
+        const audio = document.getElementById("audio_" + p.id);
+        if (!audio) return;
+        let canHear = true;
+        if (isNight) {
+          canHear = (st.phase === "NIGHT_WEREWOLF" && amWolf && p.role === "WEREWOLF");
+        }
+        audio.muted = !canHear;
+      });
+    }
+
+    function closeAllPeers() {
+      Object.values(peerConnections).forEach(pc => { try { pc.close(); } catch (_) {} });
+      peerConnections = {};
+      processedSignals.clear();
+      document.getElementById("remoteAudioContainer").innerHTML = "";
+    }
+
+    function escapeHtml(str) {
+      return String(str || "").replace(/[&<>"']/g, s => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[s]));
+    }
+  </script>
+</body>
+</html>
