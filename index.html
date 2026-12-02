@@ -1139,7 +1139,7 @@
       setLocalMicTrackEnabled(false);
       await populateMicDevices();
       // 將音軌熱插拔進所有已建立的雙向 WebRTC 連線（無需重新協商）
-      Object.values(peerEntries).forEach(entry => attachLocalTrackToPeer(entry.pc));
+      Object.entries(peerEntries).forEach(([rid, entry]) => attachLocalTrackToPeer(entry.pc, rid));
       updateMicButtonUI();
       return connectedMicStream;
     }
@@ -1379,7 +1379,7 @@
       ]
     };
 
-    function attachLocalTrackToPeer(pc) {
+    async function attachLocalTrackToPeer(pc, remoteId) {
       if (!connectedMicStream) return;
       const track = connectedMicStream.getAudioTracks()[0];
       if (!track) return;
@@ -1389,7 +1389,17 @@
              (t.sender && t.sender.track && t.sender.track.kind === "audio")
       );
       if (audioTr && audioTr.sender) {
-        audioTr.sender.replaceTrack(track).catch(() => {});
+        audioTr.direction = "sendrecv";
+        await audioTr.sender.replaceTrack(track).catch(() => {});
+        if (remoteId && currentRoomCode) {
+          if (playerId < remoteId && pc.signalingState === "stable") {
+            const offer = await pc.createOffer();
+            await pc.setLocalDescription(offer);
+            await callGasApi("apiWebRtcSignal", [currentRoomCode, playerId, remoteId, { sdp: pc.localDescription }]).catch(() => {});
+          } else if (playerId > remoteId) {
+            await callGasApi("apiWebRtcSignal", [currentRoomCode, playerId, remoteId, { requestRenegotiate: true }]).catch(() => {});
+          }
+        }
       }
     }
 
@@ -1519,16 +1529,28 @@
             closePeer(sig.from);
             continue;
           }
+          if (sig.data.requestRenegotiate) {
+            const entry = peerEntries[sig.from];
+            if (entry && entry.pc.signalingState === "stable") {
+              const offer = await entry.pc.createOffer();
+              await entry.pc.setLocalDescription(offer);
+              await callGasApi("apiWebRtcSignal", [currentRoomCode, playerId, sig.from, { sdp: entry.pc.localDescription }]);
+            }
+            continue;
+          }
           if (sig.data.sdp) {
             if (sig.data.sdp.type === "offer") {
-              const entry = createPeerEntry(sig.from, false);
+              let entry = peerEntries[sig.from];
+              if (!entry || entry.pc.signalingState === "closed") {
+                entry = createPeerEntry(sig.from, false);
+              }
               await entry.pc.setRemoteDescription(new RTCSessionDescription(sig.data.sdp));
               entry.remoteDescSet = true;
               const audioTr = entry.pc.getTransceivers().find(
                 t => t.receiver && t.receiver.track && t.receiver.track.kind === "audio"
               );
               if (audioTr) audioTr.direction = "sendrecv";
-              attachLocalTrackToPeer(entry.pc);
+              await attachLocalTrackToPeer(entry.pc, null);
               await flushPendingCandidates(entry);
               const answer = await entry.pc.createAnswer();
               await entry.pc.setLocalDescription(answer);
