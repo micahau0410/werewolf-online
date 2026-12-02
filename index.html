@@ -516,6 +516,29 @@
     let micSourceNode = null;
     let peerEntries = {}; // remoteId -> { pc, pendingCandidates: [], remoteDescSet: false }
     let processedSignals = new Set();
+    const locallyMutedPlayers = new Set();
+
+    function toggleLocalMute(targetId) {
+      if (locallyMutedPlayers.has(targetId)) {
+        locallyMutedPlayers.delete(targetId);
+      } else {
+        locallyMutedPlayers.add(targetId);
+      }
+      updateRemoteAudioIsolation();
+      if (gameState) renderState(gameState);
+    }
+
+    async function kickPlayer(targetId) {
+      if (!confirm("確定要將這位玩家移出房間嗎？")) return;
+      try {
+        const st = await callGasApi("apiKickPlayer", [currentRoomCode, playerId, targetId]);
+        closePeer(targetId);
+        locallyMutedPlayers.delete(targetId);
+        renderState(st);
+      } catch (err) {
+        alert("踢出失敗：" + (err.message || err));
+      }
+    }
 
     const ROLE_META = {
       WEREWOLF: { name: "狼人", emoji: "🐺", camp: "狼人陣營", desc: "每晚與隊友商議並獵殺一名玩家。" },
@@ -774,6 +797,21 @@
 
     /* ==================== 畫面渲染 ==================== */
     function renderState(st) {
+      if (st && st.kicked) {
+        stopPolling();
+        closeAllPeers();
+        if (connectedMicStream) {
+          connectedMicStream.getTracks().forEach(t => t.stop());
+          connectedMicStream = null;
+        }
+        micIsLiveInRoom = false;
+        currentRoomCode = null;
+        gameState = null;
+        alert("你已被房主移出房間。");
+        document.getElementById("roomView").classList.add("hidden");
+        document.getElementById("landingView").classList.remove("hidden");
+        return;
+      }
       if (!st || typeof st.phase !== "string") return;
       gameState = st;
       if (st.serverNow) serverTimeOffset = st.serverNow - Date.now();
@@ -850,12 +888,24 @@
         if (st.phase === "DAY_VOTE" && p.hasVoted) badges += `<span class="badge">已投票</span>`;
         if (!p.alive) badges += `<span class="badge badge-wolf">出局</span>`;
 
+        const isMuted = locallyMutedPlayers.has(p.id);
+        const muteBtn = (!p.isBot && p.id !== playerId)
+          ? `<button type="button" class="btn-sm ${isMuted ? "btn-danger" : "btn-secondary"}" style="padding:3px 7px; font-size:11px;" onclick="event.stopPropagation(); toggleLocalMute('${p.id}')">${isMuted ? "🔇 已靜音" : "🔊 靜音"}</button>`
+          : "";
+        const kickBtn = (isHost && p.id !== playerId)
+          ? `<button type="button" class="btn-sm btn-danger" style="padding:3px 7px; font-size:11px;" onclick="event.stopPropagation(); kickPlayer('${p.id}')">👢 踢出</button>`
+          : "";
+        const actionBtns = (muteBtn || kickBtn)
+          ? `<div style="display:flex; justify-content:center; gap:4px; margin-top:8px;">${muteBtn}${kickBtn}</div>`
+          : "";
+
         return `
           <div class="seat-card ${isSelected ? "selected" : ""} ${isSpeaking ? "speaking" : ""} ${!p.alive ? "dead" : ""}" onclick="selectSeat(${p.seat})">
             <span class="seat-num">${p.seat}號</span>
             <div class="seat-avatar">${p.alive ? (p.isBot ? "🤖" : "🧑") : "💀"}</div>
             <div class="seat-name">${escapeHtml(p.name)}${p.id === playerId ? " (你)" : ""}</div>
             <div class="seat-badges">${badges}</div>
+            ${actionBtns}
           </div>
         `;
       }).join("");
@@ -1593,7 +1643,7 @@
         if (isNight) {
           canHear = (st.phase === "NIGHT_WEREWOLF" && amWolf && p.role === "WEREWOLF");
         }
-        audio.muted = !canHear;
+        audio.muted = !canHear || locallyMutedPlayers.has(p.id);
       });
     }
 
