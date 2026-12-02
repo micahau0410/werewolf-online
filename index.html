@@ -111,6 +111,7 @@
     }
     .pill-phase { background: rgba(99, 102, 241, 0.2); border-color: var(--accent); color: #c7d2fe; }
     .pill-timer { background: rgba(245, 158, 11, 0.2); border-color: var(--warn); color: #fde68a; min-width: 68px; text-align: center; }
+    .pill-voice-ok { background: rgba(34, 197, 94, 0.18); border-color: #22c55e; color: #86efac; }
 
     /* Main Layout */
     .game-container {
@@ -336,8 +337,10 @@
         <span class="pill">房號：<strong id="hdrRoomCode">------</strong></span>
         <span class="pill pill-phase" id="hdrPhase">等待大廳</span>
         <span class="pill pill-timer hidden" id="hdrTimer">00:00</span>
+        <span class="pill" id="hdrVoiceStatus">🎧 語音待命中</span>
       </div>
       <div class="topbar-right">
+        <button id="unmuteRemoteBtn" class="btn-warn btn-sm hidden" onclick="playAllRemoteAudio()">🔊 啟用隊友聲音</button>
         <button id="micToggleBtn" class="btn-secondary btn-sm" onclick="toggleMic()">🎙️ 開麥</button>
         <button class="btn-secondary btn-sm" onclick="openMicTestModal()">🎧 測麥</button>
         <button id="ttsToggleBtn" class="btn-secondary btn-sm" onclick="toggleTts()">🔊 語音開</button>
@@ -451,17 +454,17 @@
   </div>
 
   <!-- 遠端 WebRTC 語音播放容器 -->
-  <div id="remoteAudioContainer" class="hidden"></div>
+  <div id="remoteAudioContainer" style="position:fixed; width:1px; height:1px; opacity:0; pointer-events:none;"></div>
 
   <script>
     /* ================================================================
        🔴 必填：請把下方網址換成你的 Google Apps Script 網頁應用程式 (/exec) 網址
        ================================================================ */
-    const GAS_API_URL = "https://script.google.com/a/macros/uccke.edu.hk/s/AKfycbwx_I_sd018Y8igvN-Dyp6EhplawA4rukCfEgznteqKwrq52fSUqpe4TwlBKGkaHTrb/exec";
+    const GAS_API_URL = "https://script.google.com/macros/s/AKfycbwx_I_sd018Y8igvN-Dyp6EhplawA4rukCfEgznteqKwrq52fSUqpe4TwlBKGkaHTrb/exec";
 
     /* ==================== 後端 API 呼叫器 (GitHub -> GAS) ==================== */
     async function callGasApi(fn, args = []) {
-      if (!GAS_API_URL || GAS_API_URL.includes("PASTE_YOUR_GOOGLE_APPS_SCRIPT_EXEC_URL_HERE")) {
+      if (!GAS_API_URL || GAS_API_URL.includes("PASTE_YOUR_GOOGLE_APPS_SCRIPT")) {
         throw new Error("請先在 index.html 填入你的 Google Apps Script Web App (/exec) 網址！");
       }
       const res = await fetch(GAS_API_URL, {
@@ -511,7 +514,7 @@
     let meterRaf = null;
     let monitorGain = null;
     let micSourceNode = null;
-    let peerConnections = {};
+    let peerEntries = {}; // remoteId -> { pc, pendingCandidates: [], remoteDescSet: false }
     let processedSignals = new Set();
 
     const ROLE_META = {
@@ -536,7 +539,6 @@
       GAME_OVER: "🏆 遊戲結束"
     };
 
-    // 預載暱稱
     window.addEventListener("DOMContentLoaded", () => {
       const savedName = safeStorageGet("ww_name");
       if (savedName) document.getElementById("playerNameInput").value = savedName;
@@ -550,6 +552,7 @@
         if (Ctx) audioCtx = new Ctx();
       }
       if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
+      playAllRemoteAudio();
     }
 
     function playSfx(type) {
@@ -698,10 +701,22 @@
     }
 
     function enterRoom(st) {
+      if (!st || typeof st.phase !== "string") {
+        setLandingStatus("❌ 後端未回傳房間狀態，請確認 Google Apps Script 已部署「新版本」。");
+        return;
+      }
       currentRoomCode = st.code;
       setLandingStatus("");
       document.getElementById("landingView").classList.add("hidden");
       document.getElementById("roomView").classList.remove("hidden");
+
+      // 通知房間內其他真人玩家重置舊 P2P 連線（防止重新整理後斷音）
+      (st.players || []).forEach(p => {
+        if (!p.isBot && p.id !== playerId) {
+          callGasApi("apiWebRtcSignal", [currentRoomCode, playerId, p.id, { resetPeer: true }]).catch(() => {});
+        }
+      });
+
       renderState(st);
       startPolling();
     }
@@ -731,7 +746,7 @@
         } catch (e) {
           console.warn("輪詢錯誤:", e.message);
         }
-      }, 1600);
+      }, 1500);
 
       clockTimer = setInterval(updateTimerDisplay, 500);
     }
@@ -759,6 +774,7 @@
 
     /* ==================== 畫面渲染 ==================== */
     function renderState(st) {
+      if (!st || typeof st.phase !== "string") return;
       gameState = st;
       if (st.serverNow) serverTimeOffset = st.serverNow - Date.now();
       const isNight = st.phase.startsWith("NIGHT_");
@@ -887,7 +903,6 @@
         return;
       }
 
-      // 夜間行動
       if (st.phase === "NIGHT_GUARD") {
         if (me.alive && me.role === "GUARD") {
           const lastG = st.privateInfo.lastGuardedSeat;
@@ -943,7 +958,6 @@
         return;
       }
 
-      // 白天輪流發言
       if (st.phase === "DAY_SPEECH") {
         const isMyTurn = me.alive && st.currentSpeakerSeat === me.seat;
         bar.innerHTML = `
@@ -954,7 +968,6 @@
         return;
       }
 
-      // 3 分鐘自由討論
       if (st.phase === "DAY_FREE_DISCUSSION") {
         bar.innerHTML = `
           <span class="action-hint">🗣️ 三分鐘自由討論中！存活玩家可自由開麥或打字交流。</span>
@@ -964,7 +977,6 @@
         return;
       }
 
-      // 放逐投票
       if (st.phase === "DAY_VOTE") {
         if (!me.alive) {
           bar.innerHTML = `<span class="action-hint">🗳️ 存活玩家正在進行放逐投票...</span>`;
@@ -980,7 +992,6 @@
         return;
       }
 
-      // 獵人開槍
       if (st.phase === "HUNTER_SHOOT") {
         if (me.seat === st.hunterSeat) {
           bar.innerHTML = `
@@ -1125,11 +1136,10 @@
           : { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
       };
       connectedMicStream = await navigator.mediaDevices.getUserMedia(constraints);
-      // 預設先靜音待機，直到開麥或測麥
       setLocalMicTrackEnabled(false);
       await populateMicDevices();
-      // 將音軌加入已建立的 WebRTC 連線
-      Object.values(peerConnections).forEach(pc => attachLocalTrackToPeer(pc));
+      // 將音軌熱插拔進所有已建立的雙向 WebRTC 連線（無需重新協商）
+      Object.values(peerEntries).forEach(entry => attachLocalTrackToPeer(entry.pc));
       updateMicButtonUI();
       return connectedMicStream;
     }
@@ -1190,7 +1200,6 @@
       stopMeterLoop();
       if (monitorGain) monitorGain.gain.value = 0;
       document.getElementById("micMonitorChk").checked = false;
-      // 保持連線但若未在房間開麥就切回靜音待機
       setLocalMicTrackEnabled(micIsLiveInRoom);
       updateMicButtonUI();
     }
@@ -1295,6 +1304,10 @@
         connectedMicStream.getTracks().forEach(t => t.stop());
         connectedMicStream = null;
       }
+      Object.values(peerEntries).forEach(entry => {
+        const tr = entry.pc.getTransceivers().find(t => t.sender && t.sender.track);
+        if (tr && tr.sender) tr.sender.replaceTrack(null).catch(() => {});
+      });
       if (micIsLiveInRoom) setRoomMic(false);
       updateMicPermissionText();
       updateMicButtonUI();
@@ -1357,28 +1370,50 @@
       }
     }
 
-    /* ==================== WebRTC P2P 即時語音連線 ==================== */
-    const RTC_CFG = { iceServers: [{ urls: "stun:stun.l.google.com:19302" }] };
+    /* ==================== WebRTC P2P 雙向即時語音引擎 ==================== */
+    const RTC_CFG = {
+      iceServers: [
+        { urls: "stun:stun.l.google.com:19302" },
+        { urls: "stun:stun1.l.google.com:19302" },
+        { urls: "stun:stun2.l.google.com:19302" }
+      ]
+    };
 
     function attachLocalTrackToPeer(pc) {
       if (!connectedMicStream) return;
-      const existingSenders = pc.getSenders();
-      connectedMicStream.getAudioTracks().forEach(track => {
-        if (!existingSenders.some(s => s.track === track)) {
-          pc.addTrack(track, connectedMicStream);
-        }
-      });
+      const track = connectedMicStream.getAudioTracks()[0];
+      if (!track) return;
+      const transceivers = pc.getTransceivers();
+      const audioTr = transceivers.find(
+        t => (t.receiver && t.receiver.track && t.receiver.track.kind === "audio") ||
+             (t.sender && t.sender.track && t.sender.track.kind === "audio")
+      );
+      if (audioTr && audioTr.sender) {
+        audioTr.sender.replaceTrack(track).catch(() => {});
+      }
     }
 
-    function getOrCreatePeer(remoteId) {
-      if (peerConnections[remoteId]) return peerConnections[remoteId];
+    function createPeerEntry(remoteId, isInitiator) {
+      closePeer(remoteId);
       const pc = new RTCPeerConnection(RTC_CFG);
-      peerConnections[remoteId] = pc;
-      attachLocalTrackToPeer(pc);
+      const entry = { pc, pendingCandidates: [], remoteDescSet: false };
+      peerEntries[remoteId] = entry;
+
+      if (isInitiator) {
+        pc.addTransceiver("audio", { direction: "sendrecv" });
+        attachLocalTrackToPeer(pc);
+      }
 
       pc.onicecandidate = e => {
         if (e.candidate && currentRoomCode) {
           callGasApi("apiWebRtcSignal", [currentRoomCode, playerId, remoteId, { candidate: e.candidate }]).catch(() => {});
+        }
+      };
+
+      pc.oniceconnectionstatechange = () => {
+        updateVoiceStatusPill();
+        if (pc.iceConnectionState === "failed") {
+          closePeer(remoteId);
         }
       };
 
@@ -1391,49 +1426,137 @@
           audio.playsInline = true;
           document.getElementById("remoteAudioContainer").appendChild(audio);
         }
-        audio.srcObject = e.streams[0];
+        audio.srcObject = (e.streams && e.streams[0]) ? e.streams[0] : new MediaStream([e.track]);
         updateRemoteAudioIsolation();
+        audio.play().catch(() => {
+          document.getElementById("unmuteRemoteBtn").classList.remove("hidden");
+        });
       };
-      return pc;
+
+      updateVoiceStatusPill();
+      return entry;
+    }
+
+    function closePeer(remoteId) {
+      const entry = peerEntries[remoteId];
+      if (entry) {
+        try { entry.pc.close(); } catch (_) {}
+        delete peerEntries[remoteId];
+      }
+      const audio = document.getElementById("audio_" + remoteId);
+      if (audio) audio.remove();
+      updateVoiceStatusPill();
+    }
+
+    async function flushPendingCandidates(entry) {
+      while (entry.pendingCandidates.length > 0) {
+        const cand = entry.pendingCandidates.shift();
+        try {
+          await entry.pc.addIceCandidate(new RTCIceCandidate(cand));
+        } catch (_) {}
+      }
+    }
+
+    function playAllRemoteAudio() {
+      document.getElementById("unmuteRemoteBtn").classList.add("hidden");
+      document.querySelectorAll("#remoteAudioContainer audio").forEach(a => {
+        a.play().catch(() => {});
+      });
+    }
+
+    function updateVoiceStatusPill() {
+      const pill = document.getElementById("hdrVoiceStatus");
+      if (!pill || !gameState) return;
+      const otherHumans = (gameState.players || []).filter(p => !p.isBot && p.id !== playerId);
+      if (otherHumans.length === 0) {
+        pill.className = "pill";
+        pill.textContent = "🎧 單人/AI 模式";
+        return;
+      }
+      let connectedCount = 0;
+      otherHumans.forEach(p => {
+        const entry = peerEntries[p.id];
+        if (entry && (entry.pc.iceConnectionState === "connected" || entry.pc.iceConnectionState === "completed")) {
+          connectedCount++;
+        }
+      });
+      if (connectedCount > 0) {
+        pill.className = "pill pill-voice-ok";
+        pill.textContent = `🎧 語音已連線 (${connectedCount}/${otherHumans.length})`;
+      } else {
+        pill.className = "pill";
+        pill.textContent = `🎧 建立語音連線中 (0/${otherHumans.length})`;
+      }
     }
 
     async function syncWebRtcPeers(st) {
       if (!st.players) return;
       const otherHumans = st.players.filter(p => !p.isBot && p.id !== playerId);
 
-      // 主動向 ID 較大的真人玩家發起 Offer（避免雙向同時碰撞）
-      if (connectedMicStream && connectedMicStream.active) {
-        for (const p of otherHumans) {
-          if (playerId < p.id && !peerConnections[p.id]) {
-            try {
-              const pc = getOrCreatePeer(p.id);
-              const offer = await pc.createOffer({ offerToReceiveAudio: true });
-              await pc.setLocalDescription(offer);
-              await callGasApi("apiWebRtcSignal", [currentRoomCode, playerId, p.id, { sdp: pc.localDescription }]);
-            } catch (_) {}
-          }
+      // 清理已離開房間的玩家連線
+      Object.keys(peerEntries).forEach(rid => {
+        if (!otherHumans.some(p => p.id === rid)) closePeer(rid);
+      });
+
+      // 只要房間內有其他真人玩家，ID 較小的一方立即自動建立雙向音訊通道（無需等開麥）
+      for (const p of otherHumans) {
+        if (playerId < p.id && !peerEntries[p.id]) {
+          try {
+            const entry = createPeerEntry(p.id, true);
+            const offer = await entry.pc.createOffer();
+            await entry.pc.setLocalDescription(offer);
+            await callGasApi("apiWebRtcSignal", [currentRoomCode, playerId, p.id, { sdp: entry.pc.localDescription }]);
+          } catch (_) {}
         }
       }
 
-      // 處理收到的信令
+      // 處理收到的 WebRTC 信令
       for (const sig of (st.signals || [])) {
         if (processedSignals.has(sig.id)) continue;
         processedSignals.add(sig.id);
         try {
-          const pc = getOrCreatePeer(sig.from);
+          if (sig.data.resetPeer) {
+            closePeer(sig.from);
+            continue;
+          }
           if (sig.data.sdp) {
-            await pc.setRemoteDescription(new RTCSessionDescription(sig.data.sdp));
             if (sig.data.sdp.type === "offer") {
-              const answer = await pc.createAnswer();
-              await pc.setLocalDescription(answer);
-              await callGasApi("apiWebRtcSignal", [currentRoomCode, playerId, sig.from, { sdp: pc.localDescription }]);
+              const entry = createPeerEntry(sig.from, false);
+              await entry.pc.setRemoteDescription(new RTCSessionDescription(sig.data.sdp));
+              entry.remoteDescSet = true;
+              const audioTr = entry.pc.getTransceivers().find(
+                t => t.receiver && t.receiver.track && t.receiver.track.kind === "audio"
+              );
+              if (audioTr) audioTr.direction = "sendrecv";
+              attachLocalTrackToPeer(entry.pc);
+              await flushPendingCandidates(entry);
+              const answer = await entry.pc.createAnswer();
+              await entry.pc.setLocalDescription(answer);
+              await callGasApi("apiWebRtcSignal", [currentRoomCode, playerId, sig.from, { sdp: entry.pc.localDescription }]);
+            } else if (sig.data.sdp.type === "answer") {
+              const entry = peerEntries[sig.from];
+              if (entry && entry.pc.signalingState === "have-local-offer") {
+                await entry.pc.setRemoteDescription(new RTCSessionDescription(sig.data.sdp));
+                entry.remoteDescSet = true;
+                await flushPendingCandidates(entry);
+              }
             }
           } else if (sig.data.candidate) {
-            await pc.addIceCandidate(new RTCIceCandidate(sig.data.candidate));
+            let entry = peerEntries[sig.from];
+            if (!entry) {
+              entry = createPeerEntry(sig.from, false);
+            }
+            if (entry.remoteDescSet) {
+              await entry.pc.addIceCandidate(new RTCIceCandidate(sig.data.candidate));
+            } else {
+              entry.pendingCandidates.push(sig.data.candidate);
+            }
           }
         } catch (_) {}
       }
+
       updateRemoteAudioIsolation();
+      updateVoiceStatusPill();
     }
 
     function updateRemoteAudioIsolation() {
@@ -1453,8 +1576,7 @@
     }
 
     function closeAllPeers() {
-      Object.values(peerConnections).forEach(pc => { try { pc.close(); } catch (_) {} });
-      peerConnections = {};
+      Object.keys(peerEntries).forEach(rid => closePeer(rid));
       processedSignals.clear();
       document.getElementById("remoteAudioContainer").innerHTML = "";
     }
